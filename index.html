@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>黑金加油站 BLACK GOLD STATION</title>
+<meta name="claude:search" content="黑金加油站 BLACK GOLD STATION 是一款三天制的像素風加油站經營網頁小遊戲。玩家每天閱讀一則模擬原油新聞、判斷油價漲跌、參考示意 AI 分析後選擇進貨量，再看油罐車送油與顧客汽車進站加油，最後印出營業結算發票。復古 2D 像素場景，類似農場經營小遊戲的氛圍，適合靜態展互動展示。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+:root{--cream:#F5EBD6;--gold:#F4C542;--brick:#C6533E;--sage:#7B9E87;--oil:#202522;--sky:#A8D5E2;--ink2:#4d524e;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--oil)}
+body{color:var(--oil);font:16px/1.5 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;background:radial-gradient(circle at 50% 0,#2d3530 0,var(--oil) 70%)}
+.px{font-family:"Press Start 2P","Noto Sans TC",monospace;font-weight:400}
+button{font:inherit;cursor:pointer;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main id="app">
+<style>
+#app{max-width:980px;margin:0 auto;padding:12px 12px 20px;display:flex;flex-direction:column;gap:12px}
+#top{min-height:84px;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--cream)}
+#title .brand{font-size:clamp(15px,3.6vw,28px);color:var(--gold);text-shadow:3px 3px 0 var(--brick);line-height:1.3}
+#title h1{margin:8px 0 0;font-size:clamp(28px,5.4vw,44px);font-weight:900;line-height:1.05;letter-spacing:.04em}
+#title p{margin:6px 0 0;color:var(--sky);font-weight:700;font-size:clamp(15px,2.4vw,18px)}
+#hud{width:100%;display:grid;grid-template-columns:.8fr 1.25fr 1fr 1fr;gap:8px}
+#hud[hidden],#title[hidden]{display:none}
+.cell{color:var(--oil);background:var(--cream);border:3px solid var(--oil);box-shadow:0 0 0 3px var(--gold);padding:6px 9px;display:flex;flex-direction:column;justify-content:center;gap:4px}
+.cell span{font-size:13px;font-weight:700;color:var(--ink2);line-height:1.1}
+.cell b{font-size:clamp(10px,1.8vw,15px);white-space:nowrap;line-height:1.2}
+.cell em{font-style:normal;color:var(--brick);font-size:13px;line-height:1}
+.bar{display:block;height:6px;background:#d9ceb5;border:1px solid var(--oil)}
+.bar i{display:block;height:100%;width:0;background:var(--gold);transition:width .2s}
+@media(max-width:560px){#hud{grid-template-columns:1fr 1fr}}
+</style>
+<header id="top">
+  <div id="title">
+    <div class="px brand">BLACK GOLD STATION</div>
+    <h1>黑金加油站</h1>
+    <p>「三天時間，你能成為石油大亨嗎？」</p>
+  </div>
+  <div id="hud" hidden>
+    <div class="cell"><span>營業日</span><b class="px" id="hDay">DAY 1/3</b><em id="hStar">☆☆☆</em></div>
+    <div class="cell"><span>現金餘額</span><b class="px" id="hCash">$100,000</b></div>
+    <div class="cell"><span>燃油庫存</span><b class="px" id="hInv">0 L</b><i class="bar"><i id="hBar"></i></i></div>
+    <div class="cell"><span>今日進貨油價</span><b class="px" id="hPrice">$25/L</b></div>
+  </div>
+</header>
+
+<style>
+#stage{position:relative;margin:0 auto;width:min(100%,max(480px,calc((100svh - 380px) * 16 / 9)));aspect-ratio:16/9;border:4px solid var(--oil);box-shadow:0 0 0 4px var(--gold),0 10px 0 4px #111;background:var(--sky)}
+#cv{display:block;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges}
+#snd{position:absolute;top:8px;right:8px;min-height:44px;min-width:44px;padding:6px 10px;border:3px solid var(--oil);background:var(--cream);font-size:13px;box-shadow:0 3px 0 var(--oil)}
+@media(max-width:560px){#snd{top:4px;right:4px;font-size:10px;padding:4px 6px;min-height:36px}}
+#snd:focus-visible{outline:3px solid var(--brick);outline-offset:2px}
+</style>
+<div id="stage">
+  <canvas id="cv" width="640" height="360" aria-label="像素風加油站場景"></canvas>
+  <button id="snd" class="px" data-act="sound" aria-label="音效開關">♪ OFF</button>
+</div>
+
+<style>
+#panel{background:var(--cream);border:4px solid var(--oil);box-shadow:0 0 0 4px var(--gold);padding:16px;min-height:236px;margin-top:6px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:10px 14px;border:3px solid var(--oil);background:#fffaf0;color:var(--oil);font-weight:900;font-size:17px;line-height:1.2;box-shadow:0 5px 0 var(--oil);border-radius:0;transition:transform .06s,box-shadow .06s}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 var(--oil)}
+.btn:focus-visible{outline:3px solid var(--brick);outline-offset:3px}
+.btn:disabled{opacity:.45;cursor:default;transform:none}
+.gold{background:var(--gold)}
+.up{background:var(--brick);color:#fff}
+.down{background:var(--sage);color:var(--oil)}
+.big{width:100%;min-height:64px;font-size:21px}
+.two,.three,.row3{display:grid;gap:12px}
+.two{grid-template-columns:1fr 1fr}
+.three,.row3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.row3 .btn{font-size:16px}
+.menu{display:flex;flex-direction:column;gap:16px;max-width:560px;margin:0 auto;text-align:center}
+.menu .sub{margin:0;font-size:19px;font-weight:900}
+.menu .px{font-size:15px}
+.pop{animation:pop .35s ease-out both}
+@keyframes pop{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.muted{color:var(--ink2);font-size:14px;margin:10px 0 0}
+</style>
+<section id="panel" aria-live="polite"></section>
+
+<style>
+.news{background:#fffdf6;border:3px solid var(--oil);padding:12px 16px;box-shadow:6px 6px 0 rgba(32,37,34,.2);animation:drop .45s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes drop{from{opacity:0;transform:translateY(-24px) rotate(-2deg)}to{opacity:1;transform:none}}
+.mast{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;border-bottom:4px double var(--oil);padding-bottom:6px;font-size:14px;font-weight:700}
+.mast .px{font-size:13px;color:var(--brick)}
+.news h2{margin:10px 0 4px;font-size:clamp(23px,4.4vw,32px);font-weight:900;line-height:1.2}
+.news p{margin:0;color:#3c413d}
+.news small{display:inline-block;margin-top:6px;font-size:13px;background:var(--oil);color:var(--cream);padding:1px 8px}
+.ask{font-weight:900;font-size:18px;margin:14px 0 10px;text-align:center}
+.ai{background:var(--oil);color:var(--cream);border:3px solid var(--oil);box-shadow:0 0 0 3px var(--gold) inset;padding:10px 14px}
+.aihead{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:6px}
+.aihead .px{color:var(--gold);font-size:13px}
+.tag{font-size:13px;background:var(--gold);color:var(--oil);padding:0 8px;font-weight:700}
+.aig{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:16px}
+.aig b{color:var(--gold)}
+.ai p{margin:6px 0 0;font-size:15px;color:#e5dcc8}
+.buyhead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 14px;margin:14px 0 10px;font-weight:700}
+.buyhead .px{font-size:14px;color:var(--brick)}
+.buy{flex-direction:column;gap:4px;min-height:132px;padding:10px 6px;background:#fffdf6}
+.buy svg{width:100%;height:36px}
+.buy .px{font-size:13px}
+.buy small{font-size:14px;font-weight:700;color:var(--brick)}
+.buy:hover:not(:disabled){background:#fff4cf}
+.run{text-align:center;padding:18px 0}
+.run b{font-size:22px;font-weight:900}
+.prog{height:18px;border:3px solid var(--oil);background:#fffdf6;margin:14px auto;max-width:520px}
+.prog i{display:block;height:100%;width:0;background:repeating-linear-gradient(90deg,var(--gold) 0 12px,#e2b232 12px 24px)}
+</style>
+
+<style>
+.res h3{margin:0 0 10px;display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:20px;font-weight:900}
+.res h3 .px{font-size:15px;color:var(--brick)}
+.rg{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;background:#fffdf6;border:3px solid var(--oil);padding:12px 14px}
+.rg span{color:var(--ink2);font-weight:700;font-size:15px}
+.rg b{font-weight:900;font-variant-numeric:tabular-nums}
+.rg .tot{border-top:2px dashed var(--oil);padding-top:6px;font-size:19px}
+.cu{color:var(--brick)}.cd{color:#3f6e50}
+.tips{margin:10px 0 14px;padding:0;list-style:none;font-size:15px}
+.tips li{padding:3px 0 3px 18px;position:relative}
+.tips li::before{content:"";position:absolute;left:2px;top:.7em;width:8px;height:8px;background:var(--gold);border:2px solid var(--oil)}
+.final{display:flex;flex-direction:column;align-items:center;gap:16px}
+.printer{width:min(100%,420px);height:18px;background:var(--oil);border:3px solid var(--oil);box-shadow:0 0 0 3px var(--gold);position:relative}
+.printer::after{content:"";position:absolute;left:24px;right:24px;top:5px;height:3px;background:#000}
+.rwrap{width:min(100%,380px);margin-top:-16px;padding-bottom:12px;animation:print 1.8s steps(18) .1s both}
+@keyframes print{from{clip-path:inset(0 0 100% 0);transform:translateY(-40px)}to{clip-path:inset(0 0 -20px 0);transform:none}}
+.receipt{background:#fff;padding:20px 20px 18px;position:relative;font-variant-numeric:tabular-nums;box-shadow:0 4px 0 rgba(0,0,0,.15)}
+.receipt::after{content:"";position:absolute;left:0;right:0;bottom:-10px;height:10px;background:linear-gradient(-45deg,transparent 7px,#fff 0) 0 0/14px 10px repeat-x,linear-gradient(45deg,transparent 7px,#fff 0) 0 0/14px 10px repeat-x}
+.rc-h{text-align:center;display:flex;flex-direction:column;gap:4px}
+.rc-h .px{font-size:14px}
+.rc-h b:nth-child(2){font-size:22px;font-weight:900}
+.receipt hr{border:0;border-top:2px dashed var(--oil);margin:12px 0}
+.rr{display:flex;justify-content:space-between;gap:10px;padding:3px 0;font-size:15px}
+.rr b{font-weight:900;text-align:right}
+.rr.hl{font-size:18px}
+.badge{display:flex;align-items:center;gap:12px;justify-content:center;background:var(--cream);border:3px solid var(--oil);padding:10px}
+.badge svg{width:52px;height:52px;flex:none}
+.badge span{display:block;font-size:13px;color:var(--ink2);font-weight:700}
+.badge b{font-size:22px;font-weight:900}
+.thanks{text-align:center;font-size:13px;margin:14px 0 6px}
+.code{height:34px;background:repeating-linear-gradient(90deg,#000 0 2px,#fff 2px 4px,#000 4px 5px,#fff 5px 8px,#000 8px 11px,#fff 11px 12px)}
+.newrec{text-align:center;margin-top:8px;font-weight:900;color:var(--brick)}
+.final .row3{width:100%;max-width:640px}
+.about{background:var(--oil);color:var(--cream);padding:14px 16px;max-width:640px;width:100%;font-size:15px}
+.about b{color:var(--gold)}
+.about p{margin:4px 0}
+.about small{display:block;color:#bdb49f;font-size:13px;margin-top:6px}
+@media(max-width:480px){#panel{padding:12px}.row3{grid-template-columns:1fr}.three{gap:8px}.buy{min-height:120px}}
+</style>
+
+<style>
+.modal{position:fixed;inset:0;background:rgba(20,22,21,.72);display:grid;place-items:center;padding:16px;z-index:9}
+.modal[hidden]{display:none}
+.card{background:var(--cream);border:4px solid var(--oil);box-shadow:0 0 0 4px var(--gold);width:min(100%,540px);max-height:86svh;overflow:auto;padding:20px;animation:pop .25s both}
+.card h3{margin:0 0 10px;font-size:24px;font-weight:900}
+.card ol{padding-left:22px;margin:0 0 14px}
+.card li{margin:4px 0}
+.card .btn{width:100%;margin-top:6px}
+.stat{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;background:#fffdf6;border:3px solid var(--oil);padding:12px;margin-bottom:12px}
+.stat span{color:var(--ink2);font-weight:700}
+.stat b{text-align:right}
+footer{color:#bdb49f;font-size:13px;text-align:center;line-height:1.6}
+</style>
+<div class="modal" id="modal" hidden><div class="card" role="dialog" aria-modal="true" id="mcard"></div></div>
+<footer>研究展示及教育用途｜所有新聞、價格、AI 分析與營業結果皆為模擬設定，非投資建議</footer>
+</main>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const cv=$('#cv'),ctx=cv.getContext('2d');
+ctx.imageSmoothingEnabled=false;
+const C={cream:'#F5EBD6',gold:'#F4C542',brick:'#C6533E',sage:'#7B9E87',oil:'#202522',sky:'#A8D5E2'};
+const CAR_COLS=['#F4C542','#C6533E','#7B9E87','#A8D5E2','#F5EBD6','#8E6C8A','#3E7C8C','#E07A5F'];
+const START_CASH=100000,START_PRICE=25,MARGIN=5,HOLD=1;
+
+/* ---------- 新聞事件（模擬資料） ---------- */
+const EVENTS=[
+ {id:'cut',head:'主要產油國宣布減產',body:'產油國聯盟會後宣布下月起每日減產，全球原油供應可能減少。',fin:'負面情緒',gem:'原油利多',why:'減產可能造成供應不足，因此即使新聞語氣偏負面，油價仍可能上漲。',d:3,demand:600},
+ {id:'raise',head:'主要產油國宣布增產',body:'多個產油國同意提高產量，市場預期原油供應將更充足。',fin:'正面情緒',gem:'原油利空',why:'供給增加、賣方競爭變多，油價可能下滑；語氣正面不等於油價上漲。',d:-3,demand:750},
+ {id:'rec',head:'全球經濟衰退警訊升溫',body:'多國製造業指數下滑，企業縮減生產與物流，燃油需求可能降低。',fin:'負面情緒',gem:'原油利空',why:'經濟放緩代表運輸與工業用油減少，需求下降可能壓低油價。',d:-4,demand:350},
+ {id:'trip',head:'暑假旅遊旺季來臨',body:'航空與公路旅遊訂單創新高，自駕出遊人潮預計大增。',fin:'正面情緒',gem:'原油利多',why:'出遊人潮帶動汽油需求，需求增加可能推升油價。',d:3,demand:1000},
+ {id:'draw',head:'原油庫存意外下降',body:'最新週報顯示商業原油庫存減少幅度遠超市場預期。',fin:'中性情緒',gem:'原油利多',why:'庫存下降代表供應趨緊，油價較可能上漲。',d:2,demand:650},
+ {id:'build',head:'原油庫存大幅增加',body:'儲油槽接近滿載，商業原油庫存連續數週攀升。',fin:'中性情緒',gem:'原油利空',why:'庫存充足表示供過於求，油價較可能下跌。',d:-2,demand:500},
+ {id:'storm',head:'颶風逼近墨西哥灣產油區',body:'多座海上鑽油平台緊急撤離，部分原油生產暫停。',fin:'負面情緒',gem:'原油利多',why:'生產受阻使供應減少，油價可能上漲；但壞天氣也讓出門加油的人變少。',d:4,demand:450},
+ {id:'ev',head:'電動車需求快速成長',body:'全球電動車銷量年增五成，多家車廠加速電動化。',fin:'正面情緒',gem:'原油利空',why:'市場預期長期石油需求降低，可能對油價形成壓力。',d:1,demand:550,
+  note:'市場意外：電動車是「長期」利空，今天大家照樣開油車加油，油價反而小漲。AI 預測也會失準。'}
+];
+
+/* ---------- 狀態 ---------- */
+const S={phase:'title',day:0,cash:START_CASH,inv:0,price:START_PRICE,board:START_PRICE+MARGIN,stars:0,sold:0,picks:[],ev:null,guess:null,log:[],
+ muted:true,dusk:0,open:true,dispCash:START_CASH,dispInv:0,flash:0,flashDir:0,pumpOn:[0,0],hose:null,banner:null,ambT:1,runT:0,ending:false,run:null};
+let ents=[],floats=[],coins=[];
+const clouds=[{x:20,y:16,s:4},{x:120,y:30,s:6},{x:210,y:12,s:3},{x:290,y:38,s:5}];
+
+/* ---------- 工具 ---------- */
+const money=n=>'$'+Math.round(Math.abs(n)).toLocaleString('en-US');
+const sgn=n=>(n<0?'-':'+')+money(n);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+function hex(h){const n=parseInt(h.slice(1),16);return[n>>16&255,n>>8&255,n&255]}
+function mix(a,b,t){if(t<=0)return a;const A=hex(a),B=hex(b);return'rgb('+A.map((v,i)=>Math.round(v+(B[i]-v)*t)).join(',')+')'}
+function shade(h,f){return'rgb('+hex(h).map(v=>Math.round(v*f)).join(',')+')'}
+function R(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x)*2,Math.round(y)*2,Math.round(w)*2,Math.round(h)*2)}
+function T(s,x,y,size,col,align,out){ctx.font=size+'px "Press Start 2P","Noto Sans TC",monospace';ctx.textAlign=align||'left';ctx.textBaseline='alphabetic';
+ if(out){ctx.fillStyle=out;for(const[a,b]of[[-2,0],[2,0],[0,-2],[0,2]])ctx.fillText(s,x*2+a,y*2+b)}ctx.fillStyle=col;ctx.fillText(s,x*2,y*2)}
+function circ(cx,cy,r,c){for(let dy=-r;dy<=r;dy++){const w=Math.floor(Math.sqrt(r*r-dy*dy));R(cx-w,cy+dy,w*2,1,c)}}
+function line(x0,y0,x1,y1,c){const n=Math.max(Math.abs(x1-x0),Math.abs(y1-y0),1);for(let i=0;i<=n;i++)R(x0+(x1-x0)*i/n,y0+(y1-y0)*i/n,1,1,c)}
+
+/* ---------- 音效（預設靜音） ---------- */
+let AC=null;
+function ac(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){AC=null}}if(AC&&AC.state==='suspended')AC.resume();return AC}
+function tone(f,d,type,v,w,f2){const a=ac();if(!a)return;const t=a.currentTime+(w||0);const o=a.createOscillator(),g=a.createGain();o.type=type||'square';o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(v||.06,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(a.destination);o.start(t);o.stop(t+d+.03)}
+function noise(d,v,w){const a=ac();if(!a)return;const b=a.createBuffer(1,Math.floor(a.sampleRate*d),a.sampleRate),ch=b.getChannelData(0);for(let i=0;i<ch.length;i++)ch[i]=(Math.random()*2-1)*(1-i/ch.length);const s=a.createBufferSource(),g=a.createGain();s.buffer=b;g.gain.value=v||.05;s.connect(g).connect(a.destination);s.start(a.currentTime+(w||0))}
+const SFX={
+ click:()=>tone(660,.06,'square',.05),
+ news:()=>{tone(784,.1,'square',.06);tone(988,.1,'square',.06,.1);tone(1319,.2,'square',.06,.2)},
+ coin:()=>{tone(988,.06,'square',.05);tone(1319,.14,'square',.05,.06)},
+ register:()=>{noise(.08,.08);tone(1568,.12,'triangle',.09,.08);tone(2093,.4,'triangle',.09,.16)},
+ truck:()=>{tone(196,.16,'sawtooth',.05);tone(196,.24,'sawtooth',.05,.22)},
+ print:()=>{for(let i=0;i<16;i++)noise(.03,.04,i*.11)},
+ bad:()=>tone(240,.22,'square',.05,0,150),
+ up:()=>{tone(523,.08,'square',.05);tone(784,.14,'square',.05,.08)},
+ down:()=>{tone(523,.08,'square',.05);tone(349,.14,'square',.05,.08)}
+};
+function sfx(n){if(S.muted)return;try{SFX[n]()}catch(e){}}
+function syncSound(){$('#snd').textContent=S.muted?'♪ OFF':'♪ ON';const m=$('#sndMenu');if(m)m.textContent='音效：'+(S.muted?'關':'開')}
+
+/* ---------- 最高紀錄 ---------- */
+const KEY='blackgold_best_v1';
+function loadBest(){try{return JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){return null}}
+function saveBest(r){try{localStorage.setItem(KEY,JSON.stringify(r))}catch(e){}}
+
+/* ---------- 像素圖示 ---------- */
+function pxsvg(rows,cols){const h=rows.length,w=rows[0].length;let s='';rows.forEach((r,y)=>[...r].forEach((c,x)=>{if(cols[c])s+=`<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${cols[c]}"/>`}));
+ return`<svg viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges" aria-hidden="true">${s}</svg>`}
+const IC={y:C.gold,o:'#B8892A',r:C.brick,w:'#FFF6D8',k:C.oil,g:C.sage};
+const ICONS={
+ crown:['.........','y...y...y','yy.yyy.yy','yyyyyyyyy','yryyryyry','yyyyyyyyy','ooooooooo','.........'],
+ coin:['..oooo..','.oyyyyo.','oyywwyyo','oywyyyyo','oyywwyyo','oyyyywyo','.oywwyo.','..oooo..'],
+ star:['....y....','...yyy...','...yyy...','yyyyyyyyy','.yyyyyyy.','..yyyyy..','.yyy.yyy.','yy.....yy'],
+ drum:['.kkkkkk.','kkkkkkkk','kyyyyyyk','kkkkkkkk','kkkrkkkk','kkkkkkkk','kyyyyyyk','.kkkkkk.']
+};
+function tankSvg(len){const w=len+18;return`<svg viewBox="0 0 ${w} 14" shape-rendering="crispEdges" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+ <rect x="1" y="2" width="${len}" height="8" fill="#E9DFC8" stroke="${C.oil}" stroke-width="1"/><rect x="1" y="5" width="${len}" height="2" fill="${C.gold}"/>
+ <rect x="${len+3}" y="3" width="12" height="7" fill="${C.brick}"/><rect x="${len+9}" y="4" width="4" height="3" fill="${C.sky}"/>
+ <rect x="0" y="10" width="${w-2}" height="1" fill="${C.oil}"/>
+ <rect x="3" y="10" width="4" height="4" fill="${C.oil}"/><rect x="${len-7}" y="10" width="4" height="4" fill="${C.oil}"/><rect x="${len+6}" y="10" width="4" height="4" fill="${C.oil}"/></svg>`}
+
+/* ---------- 場景繪製 ---------- */
+function cloud(x,y,c){R(x,y,22,4,c);R(x+4,y-3,11,3,c);R(x+13,y-2,6,2,c);R(x+2,y+4,18,1,'rgba(0,0,0,.06)')}
+function tree(x,y){R(x+4,y+13,3,11,'#6B4A2E');R(x,y+4,11,10,'#5E8B6E');R(x+2,y,7,4,'#5E8B6E');R(x+1,y+3,4,4,C.sage);R(x+8,y+9,2,3,'#4F7A60')}
+function car(e,yo){
+ const x=e.x,y=e.y+yo,col=e.col,W=26,dk=shade(col,.72);
+ const r=(dx,dy,w,h,c)=>R(e.flip?x+W-dx-w:x+dx,y+dy,w,h,c);
+ R(x+1,e.y-1,24,2,'rgba(0,0,0,.2)');
+ if(e.type==='van'){r(0,-15,26,11,col);r(1,-16,22,1,col);r(14,-14,5,4,C.sky);r(20,-14,5,4,C.sky);r(2,-14,9,4,C.sky);r(0,-6,26,1,dk)}
+ else if(e.type==='pickup'){r(0,-9,26,5,col);r(12,-15,11,6,col);r(16,-14,5,4,C.sky);r(0,-10,11,1,dk);r(0,-6,26,1,dk)}
+ else{r(0,-9,26,5,col);r(1,-10,24,1,col);r(6,-14,13,4,col);r(7,-15,11,1,col);r(8,-13,4,3,C.sky);r(13,-13,5,3,C.sky);r(0,-6,26,1,dk)}
+ r(25,-8,1,2,'#FFF6C0');r(0,-8,1,2,'#8B2E21');
+ r(3,-4,6,4,C.oil);r(17,-4,6,4,C.oil);r(5,-3,2,2,'#b9b9b9');r(19,-3,2,2,'#b9b9b9');
+}
+const TL=[26,36,48];
+function tanker(e,yo){
+ const L=TL[e.size],x=e.x,y=e.y+yo,W=L+16;
+ R(x+1,e.y-1,W-2,2,'rgba(0,0,0,.2)');
+ R(x,y-6,W,2,C.oil);
+ R(x+1,y-16,L-2,1,'#E9DFC8');R(x,y-15,L,10,'#E9DFC8');R(x,y-11,L,2,C.gold);R(x,y-15,1,10,'#cfc4aa');R(x+L-1,y-15,1,10,'#cfc4aa');
+ R(x+L+2,y-15,12,10,C.brick);R(x+L+2,y-16,10,1,C.brick);R(x+L+8,y-14,5,4,C.sky);R(x+L+13,y-9,1,3,C.oil);R(x+L+13,y-7,1,1,'#FFF6C0');
+ for(const wx of[3,L-9,L+5]){R(x+wx,y-4,6,4,C.oil);R(x+wx+2,y-3,2,2,'#b9b9b9')}
+}
+function worker(t){
+ const x=127,y=110,busy=S.pumpOn[0]||S.pumpOn[1],wave=S.phase==='final'||S.phase==='title';
+ R(x,y-1,6,1,'rgba(0,0,0,.2)');
+ R(x+1,y-4,1,4,C.oil);R(x+4,y-4,1,4,C.oil);
+ R(x,y-10,6,6,C.sage);R(x+2,y-10,2,6,C.gold);
+ R(x+1,y-13,4,3,'#E8B98A');R(x,y-14,6,1,C.gold);R(x+1,y-15,4,1,C.gold);
+ const up=(busy||wave)&&Math.floor(t*6)%2;
+ R(x-1,y-(up?13:9),1,up?4:4,'#E8B98A');R(x+6,y-9,1,4,'#E8B98A');
+}
+function pump(px,on,t){
+ R(px-6,82,12,3,C.oil);R(px-5,85,10,19,C.brick);R(px-4,86,1,17,'#d9705a');
+ R(px-3,88,6,4,on&&Math.floor(t*10)%2?'#d7f2c8':C.sky);R(px-5,96,10,2,C.gold);
+ R(px+5,90,2,6,C.oil);R(px-1,80,2,2,on?'#7CFC8A':C.gold);
+}
+function sky(d){
+ const day=['#CFE8EF','#C2E2EA','#B5DBE6','#A8D5E2','#A8D5E2','#A8D5E2'],dus=['#3E3A5E','#5E4A6E','#8E5470','#C2626A','#E3875E','#F2B15A'];
+ for(let i=0;i<6;i++)R(0,i*15,320,15,mix(day[i],dus[i],d));
+}
+function draw(t){
+ const d=S.dusk;
+ sky(d);
+ circ(256,22+d*50,8,mix('#F4C542','#F08A4B',d));
+ for(const c of clouds)cloud(c.x,c.y,mix('#FFFDF6','#E6B39F',d));
+ for(let x=0;x<320;x+=2){const h=16+7*Math.sin(x*.025+1)+4*Math.sin(x*.06);R(x,86-h,2,h+4,'#9CBFA6')}
+ for(let x=0;x<320;x+=2){const h=8+5*Math.sin(x*.04+3)+3*Math.sin(x*.11);R(x,88-h,2,h+2,'#86AD92')}
+ tree(36,62);tree(186,58);tree(196,66);tree(300,58);
+ R(0,88,320,16,C.sage);for(let x=3;x<320;x+=11)R(x,91+(x%3)*3,2,2,'#6A8C75');
+ // 前庭與道路
+ R(0,104,320,45,'#D9CFB8');for(let x=0;x<320;x+=32)R(x,104,1,45,'#CBBFA5');R(0,104,320,1,'#c4b89c');
+ for(let x=0;x<320;x+=8)R(x,148,8,3,(x/8)%2?C.cream:C.brick);
+ R(0,151,320,29,'#3A403C');R(0,151,320,1,'#2a2f2c');for(let x=0;x<320;x+=20)R(x+4,163,10,1,C.gold);
+ // 便利商店
+ R(202,52,90,6,C.oil);R(206,58,82,46,C.brick);
+ for(let y=62;y<104;y+=4){R(206,y,82,1,'#A8432F');for(let x=206+((y/4)%2)*5;x<288;x+=10)R(x,y-3,1,3,'#A8432F')}
+ R(214,60,66,10,C.cream);T('MART',247,68,16,C.oil,'center');
+ for(let i=0;i<10;i++)R(210+i*4,71,4,4,i%2?C.cream:C.gold);
+ R(211,76,38,22,C.oil);R(212,77,36,20,C.sky);R(214,84,32,1,C.oil);R(214,91,32,1,C.oil);
+ for(let i=0;i<8;i++){R(215+i*4,80,2,4,CAR_COLS[i%8]);R(216+i*4,87,2,4,CAR_COLS[(i+3)%8])}
+ R(255,75,20,29,C.oil);R(256,76,18,28,'#3a4540');R(258,78,14,12,C.sky);R(270,90,2,2,C.gold);
+ // 儲油槽 + 油量計
+ R(293,64,24,4,'#d6ccb4');R(291,68,28,36,'#E9DFC8');R(291,76,28,1,'#cfc4aa');R(291,96,28,1,'#cfc4aa');
+ R(297,71,8,29,C.oil);const lv=Math.min(1,S.dispInv/2000);R(298,72+27*(1-lv),6,27*lv,C.gold);
+ for(let i=0;i<4;i++)R(306,74+i*7,2,1,C.oil);R(312,68,2,36,'#9a917d');for(let y=70;y<104;y+=4)R(311,y,4,1,'#9a917d');
+ // 油桶
+ for(const[x,c]of[[277,C.oil],[283,C.brick]]){R(x,94,6,10,c);R(x,96,6,1,C.gold);R(x,101,6,1,C.gold)}
+ // 加油亭頂棚
+ R(70,64,4,40,C.cream);R(180,64,4,40,C.cream);R(71,64,1,40,'#d9cfb8');R(181,64,1,40,'#d9cfb8');
+ R(52,46,150,4,C.cream);R(54,50,146,13,C.oil);R(56,63,142,2,'#151917');
+ // 加油島 + 加油機
+ R(82,104,86,6,C.cream);for(let x=82;x<168;x+=6)R(x,108,3,2,C.gold);
+ pump(96,S.pumpOn[0],t);pump(150,S.pumpOn[1],t);
+ // 招牌柱
+ R(26,56,4,48,'#6b6f6a');R(24,100,8,4,'#555');
+ // 角色（依 y 排序）
+ const list=ents.slice();list.push({kind:'worker',y:110});list.sort((a,b)=>a.y-b.y);
+ for(const e of list){
+  if(e.kind==='worker'){worker(t);continue}
+  const mv=e.cur&&(e.cur.x!=null||e.cur.y!=null)&&!e.cur.wait,yo=mv?-(Math.floor(t*14)%2):0;
+  if(e.kind==='car')car(e,yo);else tanker(e,yo);
+ }
+ // 油管
+ for(const e of ents){if(e.kind==='car'&&e.fuel&&e.got){const px=e.pump?150:96;line(px+6,93,e.x+3,e.y-9,C.oil)}}
+ if(S.hose){const h=S.hose;line(h.x,h.y,h.x,104,C.oil);line(h.x,104,300,104,C.oil)}
+ // 黃昏
+ if(d>0){ctx.fillStyle=`rgba(46,30,70,${.38*d})`;ctx.fillRect(0,0,640,360)}
+ // 發光物件
+ if(d>0){R(212,77,36,20,`rgba(255,214,120,${.55*d})`);R(56,65,142,3,`rgba(255,224,140,${.5*d})`)}
+ const bl=Math.floor(t*2.5)%2;
+ for(let i=0;i<12;i++)R(60+i*12,64,2,1,(i+bl)%2?C.gold:C.cream);
+ T('BLACK GOLD',127,61,16,C.gold,'center');
+ R(214,79,26,8,C.oil);T(S.open?'OPEN':'CLOSED',227,86,8,S.open?'#7CFC8A':'#FF6B57','center');
+ // 立式招牌 + 油價看板
+ R(4,12,48,46,C.oil);R(5,13,46,44,'#2b302d');
+ for(let i=0;i<8;i++){R(5+i*6,13,2,1,(i+bl)%2?C.gold:'#7a6a3a');R(5+i*6,56,2,1,(i+bl+1)%2?C.gold:'#7a6a3a')}
+ R(9,17,4,4,C.gold);R(10,15,2,2,C.gold);R(10,21,2,1,'#B8892A');
+ T('BLACK',30,24,16,C.gold,'center');T('GOLD',30,33,16,C.gold,'center');
+ R(7,37,42,17,'#0f1210');T('92',10,43,8,C.sky);
+ T('$'+S.board,30,52,16,S.flash>0?(S.flashDir>0?'#FF6B57':'#7CFC8A'):'#FFB347','center');
+ if(S.flash>0&&Math.floor(t*6)%2){const c=S.flashDir>0?'#FF6B57':'#7CFC8A';if(S.flashDir>0){R(44,39,1,1,c);R(43,40,3,1,c);R(42,41,5,1,c)}else{R(42,39,5,1,c);R(43,40,3,1,c);R(44,41,1,1,c)}}
+ // 泡泡、飄字、金幣
+ for(const e of ents)if(e.bubble){R(e.x-1,e.y-27,30,9,'#fff');R(e.x+10,e.y-18,3,2,'#fff');T(e.bubble,e.x+13,e.y-20,8,C.brick,'center')}
+ for(const c of coins){R(c.x,c.y,3,3,C.gold);R(c.x,c.y,1,1,'#FFF6C0')}
+ for(const f of floats){const k=f.t/f.life;ctx.globalAlpha=k>.75?(1-k)*4:1;T(f.s,f.x,f.y-k*14,f.size||12,f.c,'center',C.oil);ctx.globalAlpha=1}
+ if(S.banner){const b=S.banner,k=b.t/b.life,a=k<.15?k/.15:k>.8?(1-k)/.2:1;ctx.globalAlpha=Math.max(0,a);R(110,16,100,22,C.oil);R(111,17,98,20,C.brick);T(b.s,160,32,16,C.cream,'center');ctx.globalAlpha=1}
+}
+
+/* ---------- 動作佇列 ---------- */
+function step(e,dt){
+ if(!e.cur){if(!e.q.length)return;e.cur=Object.assign({t:0,sx:e.x,sy:e.y},e.q.shift());e.cur.wait=e.cur.x==null&&e.cur.y==null;if(e.cur.start)e.cur.start(e)}
+ const c=e.cur;c.t+=dt;const k=Math.min(1,c.d?c.t/c.d:1);const m=c.lin?k:(k<.5?2*k*k:1-((-2*k+2)**2)/2);
+ if(c.x!=null)e.x=c.sx+(c.x-c.sx)*m;if(c.y!=null)e.y=c.sy+(c.y-c.sy)*m;
+ if(k>=1){e.cur=null;if(c.end)c.end(e)}
+}
+function addFloat(x,y,s,c,size){floats.push({x,y,s,c,size,t:0,life:1.2})}
+function addCoins(x,y){for(let i=0;i<4;i++)coins.push({x,y,vx:(Math.random()-.5)*50,vy:-50-Math.random()*30,t:0})}
+function spawnAmb(){
+ if(Math.random()<.18){ents.push({kind:'tanker',amb:true,size:Math.floor(Math.random()*3),x:-70,y:176,q:[{x:340,d:4.2,lin:true,end:e=>e.gone=true}]});return}
+ const right=Math.random()<.55;
+ ents.push({kind:'car',amb:true,col:pick(CAR_COLS),type:pick(['sedan','sedan','van','pickup']),flip:!right,x:right?-30:330,y:right?176:162,q:[{x:right?340:-40,d:3.6,lin:true,end:e=>e.gone=true}]});
+}
+
+/* ---------- 遊戲流程 ---------- */
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function startGame(){
+ closeModal();
+ Object.assign(S,{phase:'news',day:1,cash:START_CASH,inv:0,price:START_PRICE,board:START_PRICE+MARGIN,stars:0,sold:0,log:[],open:true,flash:0,pumpOn:[0,0],hose:null,run:null,ending:false});
+ S.dispCash=START_CASH;S.dispInv=0;
+ let last=[];try{last=JSON.parse(sessionStorage.getItem('bg_last')||'[]')}catch(e){}
+ const pool=shuffle(EVENTS);pool.sort((a,b)=>last.includes(a.id)-last.includes(b.id));
+ S.picks=pool.slice(0,3);try{sessionStorage.setItem('bg_last',JSON.stringify(S.picks.map(e=>e.id)))}catch(e){}
+ $('#title').hidden=true;$('#hud').hidden=false;
+ showNews();
+}
+function showNews(){
+ S.phase='news';S.ev=S.picks[S.day-1];S.guess=null;S.banner={s:'DAY '+S.day,t:0,life:1.6};
+ sfx('news');renderNews();
+}
+function guess(dir){
+ if(S.phase!=='news')return;S.phase='buy';S.guess=dir;sfx(dir);renderBuy();
+}
+function buy(q){
+ if(S.phase!=='buy')return;
+ const ev=S.ev,p0=S.price,cost=q*p0;if(cost>S.cash)return;
+ S.phase='run';sfx('click');
+ const np=p0+ev.d,retail=np+MARGIN,stock=S.inv+q,sold=Math.min(stock,ev.demand),rev=sold*retail,left=stock-sold,hold=S.day<3?left*HOLD:0;
+ S.run={q,p0,cost,np,retail,sold,rev,left,hold,cash0:S.cash,inv0:S.inv,demand:ev.demand,correct:(S.guess==='up')===(ev.d>0)};
+ ents=ents.filter(e=>!e.amb);S.runT=0;S.ending=false;
+ // 油罐車
+ const size=q===300?0:q===600?1:2,L=TL[size],stopX=318-(L+16);
+ ents.push({kind:'tanker',run:true,size,x:-80,y:162,q:[
+  {x:stopX,d:.55,end:e=>{S.cash-=cost;S.inv+=q;S.hose={x:Math.round(e.x+L/2),y:146};sfx('truck');
+    addFloat(Math.round(e.x+L/2),140,'-'+money(cost),'#FF8A73');
+    S.board=retail;S.flash=2.2;S.flashDir=ev.d>0?1:-1;addFloat(30,10,(ev.d>0?'▲ +$':'▼ -$')+Math.abs(ev.d),ev.d>0?'#FF8A73':'#9BE7A8',10)}},
+  {d:.45,end:()=>{S.hose=null}},
+  {x:340,d:.4,end:e=>e.gone=true}]});
+ // 顧客汽車：需求拆成數台車，依序扣庫存，收入總和＝銷售收入
+ const N=Math.max(2,Math.min(6,Math.round(ev.demand/170)));let rest=stock;
+ for(let i=0;i<N;i++){
+  const want=Math.round(ev.demand*(i+1)/N)-Math.round(ev.demand*i/N),got=Math.min(rest,want);rest-=got;
+  const lead=i%2===0,s=.45+Math.floor(i/2)*.8,slot=lead?146:92;
+  ents.push({kind:'car',run:true,col:pick(CAR_COLS),type:pick(['sedan','sedan','van','pickup']),x:-30,y:124,got,money:got*retail,pump:lead?1:0,q:[
+   {d:lead?s:s+.1},
+   {x:slot,d:lead?.45:.35},
+   {d:.35,start:e=>{e.fuel=true;if(e.got)S.pumpOn[e.pump]=1;else{e.bubble='SOLD OUT';sfx('bad')}},
+     end:e=>{e.fuel=false;S.pumpOn[e.pump]=0;if(e.got){S.cash+=e.money;S.inv-=e.got;addFloat(e.x+13,e.y-18,'+'+money(e.money),C.gold);addCoins(e.x+12,e.y-14);sfx('coin')}}},
+   {d:lead?0:.08},
+   {x:205,d:.3,start:e=>{e.bubble=null}},
+   {x:232,y:162,d:.15},
+   {x:340,d:.3,end:e=>e.gone=true}]});
+ }
+ renderRun();
+}
+function endDay(){
+ if(S.phase!=='run')return;
+ const r=S.run;
+ S.cash=r.cash0-r.cost+r.rev;S.inv=r.left;
+ if(r.hold){S.cash-=r.hold;addFloat(300,62,'-'+money(r.hold),'#FF8A73',10)}
+ S.price=r.np;S.sold+=r.sold;if(r.correct)S.stars++;
+ r.delta=S.cash-r.cash0;S.log.push(r);
+ S.phase='result';sfx('register');renderResult();
+}
+function next(){
+ if(S.phase!=='result')return;sfx('click');
+ if(S.day<3){S.day++;showNews()}else finish();
+}
+function finish(){
+ const left=S.inv,liqP=S.price*.9,liq=Math.round(left*liqP),cash=S.cash,assets=cash+liq,profit=assets-START_CASH,rate=profit/START_CASH*100;
+ const tier=rate>=10?['黑金石油大亨','crown']:rate>=5?['加油站經營高手','coin']:rate>=0?['精打細算的站長','star']:['加油站實習生','drum'];
+ const best=loadBest(),isBest=!best||assets>best.assets;
+ const res={assets,profit,rate,title:tier[0],icon:tier[1],stars:S.stars,sold:S.sold,left,liqP,liq,cash};
+ if(isBest){const d=new Date();saveBest({assets,profit,rate,title:tier[0],stars:S.stars,sold:S.sold,date:`${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()}`})}
+ S.phase='final';S.open=false;S.cash=assets;S.inv=0;
+ if(liq)addFloat(300,62,'+'+money(liq),C.gold,10);
+ sfx('register');setTimeout(()=>sfx('print'),300);
+ renderFinal(res,isBest);
+}
+
+/* ---------- 面板 ---------- */
+const P=$('#panel');
+const dirTxt=g=>g==='up'?'↑ 上漲':'↓ 下跌';
+const crowd=n=>n>=800?'人潮爆滿':n>=600?'人潮普通':n>=450?'人潮偏少':'門可羅雀';
+function renderTitle(){
+ P.innerHTML=`<div class="menu pop">
+  <p class="sub">給你一間加油站，你能賺多少？</p>
+  <button class="btn big gold" data-act="start">開始營業 <span class="px">START</span></button>
+  <div class="row3"><button class="btn" data-act="help">遊戲說明</button><button class="btn" data-act="best">歷史最高紀錄</button><button class="btn" data-act="sound" id="sndMenu">音效：關</button></div>
+ </div>`;syncSound();
+}
+function renderNews(){
+ const e=S.ev;
+ P.innerHTML=`<div class="news"><div class="mast"><span class="px">BLACK GOLD DAILY</span><span>黑金日報・第 ${S.day} 天</span></div>
+  <h2>${e.head}</h2><p>${e.body}</p><small>模擬新聞</small></div>
+  <p class="ask">你認為這則新聞可能讓油價如何變動？</p>
+  <div class="two"><button class="btn up big" data-act="up">↑ 上漲</button><button class="btn down big" data-act="down">↓ 下跌</button></div>`;
+}
+function renderBuy(){
+ const e=S.ev,p=S.price;
+ const opts=[[300,'少量進貨',TL[0]],[600,'正常進貨',TL[1]],[1000,'大量進貨',TL[2]]];
+ P.innerHTML=`<div class="ai pop"><div class="aihead"><span class="px">AI NEWS CHECK</span><span class="tag">示意分析・非即時結果</span></div>
+  <div class="aig"><span>FinBERT：<b>${e.fin}</b></span><span>Gemini：<b>${e.gem}</b></span></div><p>${e.why}</p></div>
+  <div class="buyhead"><span>你的判斷：${dirTxt(S.guess)}</span><span>今日進貨成本 <b class="px">$${p}/L</b></span><span>來客預報：${crowd(e.demand)}</span></div>
+  <div class="three">${opts.map(([q,n,l])=>`<button class="btn buy" data-act="buy" data-q="${q}" ${q*p>S.cash?'disabled':''}>${tankSvg(l)}<b>${n}</b><span class="px">${q.toLocaleString('en-US')} L</span><small>${money(q*p)}</small></button>`).join('')}</div>
+  <p class="muted">目前庫存 ${S.inv.toLocaleString('en-US')} L。零售價＝更新後油價＋$5；${S.day<3?'賣不完的油每公升每晚 $1 持有成本。':'今天打烊後，剩油以進貨價 9 折清算。'}</p>`;
+}
+function renderRun(){
+ P.innerHTML=`<div class="run pop"><b>營業中…</b><div class="prog"><i id="runBar"></i></div><p class="muted">油罐車卸油、油價更新、顧客陸續進站加油</p></div>`;
+}
+function renderResult(){
+ const r=S.run,up=r.np>r.p0,lastDay=S.day===3;
+ const tips=[];
+ if(S.ev.note)tips.push(S.ev.note);
+ if(r.sold<r.demand)tips.push(`庫存不夠！有 ${(r.demand-r.sold).toLocaleString('en-US')} L 的生意沒做到。`);
+ if(r.left>0)tips.push(lastDay?`剩下 ${r.left.toLocaleString('en-US')} L 將在打烊時以進貨價 9 折清算。`:`剩下 ${r.left.toLocaleString('en-US')} L 留到明天賣，${up?'油價上漲，庫存變得更值錢。':'但油價下跌，庫存價值縮水了。'}`);
+ P.innerHTML=`<div class="res pop"><h3><span>今日營業結果</span><span class="px">DAY ${S.day}/3</span></h3>
+  <div class="rg">
+   <span>今日實際油價</span><b class="${up?'cu':'cd'}">$${r.p0} → $${r.np}　${up?'▲ 上漲':'▼ 下跌'}</b>
+   <span>新聞判讀</span><b>${r.correct?'正確 ★':'錯誤 ✕'}（你選 ${dirTxt(S.guess)}）</b>
+   <span>進貨量</span><b>${r.q.toLocaleString('en-US')} L（-${money(r.cost)}）</b>
+   <span>銷售量</span><b>${r.sold.toLocaleString('en-US')} L × $${r.retail}（+${money(r.rev)}）</b>
+   ${r.hold?`<span>庫存持有成本</span><b>-${money(r.hold)}</b>`:''}
+   <span>剩餘庫存</span><b>${r.left.toLocaleString('en-US')} L</b>
+   <span class="tot">今日現金變動</span><b class="tot ${r.delta>=0?'cu':'cd'}">${sgn(r.delta)}</b>
+  </div>
+  ${tips.length?`<ul class="tips">${tips.map(x=>`<li>${x}</li>`).join('')}</ul>`:'<div style="height:14px"></div>'}
+  <button class="btn big gold" data-act="next">${lastDay?'打烊結算 ▶':'下一天 ▶'}</button></div>`;
+}
+const ABOUT=`<p>原油價格受到國際新聞、供需變化及市場情緒等因素影響。我們的畢業專題透過 <b>FinBERT</b> 與 <b>Gemini</b> 將新聞轉換為情緒指標，進一步研究原油價格預測及配對交易策略。</p>
+ <small>本遊戲為研究展示及教育用途，所有價格、AI 分析與營業結果皆為模擬設定。</small>`;
+function renderFinal(x,isBest){
+ const row=(a,b,c)=>`<div class="rr ${c||''}"><span>${a}</span><b>${b}</b></div>`;
+ P.innerHTML=`<div class="final"><div class="printer"></div><div class="rwrap"><div class="receipt">
+  <div class="rc-h"><b class="px">BLACK GOLD STATION</b><b>黑金加油站</b><span>營業結算發票</span></div><hr>
+  ${row('營業天數','3 天')}${row('新聞答對',x.stars+' / 3')}${row('累計燃油銷售',x.sold.toLocaleString('en-US')+' L')}
+  ${x.left?row(`剩油清算 ${x.left.toLocaleString('en-US')} L × $${x.liqP.toFixed(1)}`,money(x.liq)):''}
+  ${row('初始資金',money(START_CASH))}${row('最終資產',money(x.assets),'hl')}
+  ${row('總獲利',sgn(x.profit),'hl')}${row('報酬率',(x.rate>=0?'+':'')+x.rate.toFixed(1)+'%','hl')}<hr>
+  <div class="badge">${pxsvg(ICONS[x.icon],IC)}<div><span>獲得稱號</span><b>${x.title}</b></div></div>
+  ${isBest?'<p class="newrec">★ 新的本機最高紀錄！</p>':''}
+  <p class="thanks px">THANK YOU FOR PLAYING</p><div class="code"></div>
+ </div></div>
+ <div class="row3"><button class="btn gold" data-act="start">再玩一次</button><button class="btn" data-act="best">查看最高紀錄</button><button class="btn" data-act="about">了解我們的專題</button></div>
+ <div class="about">${ABOUT}</div></div>`;
+ setTimeout(()=>{try{P.scrollIntoView({behavior:'smooth',block:'start'})}catch(e){}},200);
+}
+
+/* ---------- 彈出視窗 ---------- */
+const M=$('#modal'),MC=$('#mcard');
+function openModal(h){MC.innerHTML=h+'<button class="btn gold" data-act="close">關閉</button>';M.hidden=false;MC.querySelector('[data-act=close]').focus()}
+function closeModal(){M.hidden=true}
+function help(){openModal(`<h3>遊戲說明</h3><ol>
+ <li>你是 BLACK GOLD 加油站老闆，起始資金 <b>$100,000</b>，共營業 <b>3 天</b>。</li>
+ <li>每天早上讀一則模擬國際新聞，猜油價會 <b>上漲</b> 還是 <b>下跌</b>，猜對得一顆星。</li>
+ <li>參考 AI 示意分析，選擇進貨 300／600／1,000 公升，用今天的價格付款。</li>
+ <li>進貨後油價才更新：零售價＝新油價＋$5。顧客來多少、買多少，最多賣到庫存用完。</li>
+ <li>賣不完的油留到隔天，每公升每晚 $1 持有成本；第 3 天打烊時，剩油以進貨價 9 折清算。</li>
+ <li>比的是最終資產！報酬率 10% 以上就是「黑金石油大亨」。</li></ol>`)}
+function best(){const b=loadBest();openModal(`<h3>歷史最高紀錄</h3>${b?`<div class="stat">
+ <span>最終資產</span><b>${money(b.assets)}</b><span>總獲利</span><b>${sgn(b.profit)}</b><span>報酬率</span><b>${(b.rate>=0?'+':'')+b.rate.toFixed(1)}%</b>
+ <span>稱號</span><b>${b.title}</b><span>新聞答對</span><b>${b.stars} / 3</b><span>紀錄日期</span><b>${b.date}</b></div><p class="muted">紀錄只存在這台裝置的瀏覽器中。</p>`
+ :'<p>還沒有紀錄，開始營業試試看吧！</p>'}`)}
+function about(){openModal(`<h3>了解我們的專題</h3><div class="about" style="margin-bottom:12px">${ABOUT}</div>`)}
+
+/* ---------- 事件 ---------- */
+document.addEventListener('click',ev=>{
+ const b=ev.target.closest('[data-act]');if(!b||b.disabled)return;
+ const a=b.dataset.act;
+ if(a==='sound'){S.muted=!S.muted;if(!S.muted)ac();syncSound();sfx('click');return}
+ if(a==='start'){sfx('click');startGame();return}
+ if(a==='help'){sfx('click');help();return}
+ if(a==='best'){sfx('click');best();return}
+ if(a==='about'){sfx('click');about();return}
+ if(a==='close'){closeModal();return}
+ if(a==='up'||a==='down'){P.querySelectorAll('button').forEach(x=>x.disabled=true);guess(a);return}
+ if(a==='buy'){P.querySelectorAll('button').forEach(x=>x.disabled=true);buy(+b.dataset.q);return}
+ if(a==='next'){b.disabled=true;next()}
+});
+M.addEventListener('click',e=>{if(e.target===M)closeModal()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
+
+/* ---------- 主迴圈 ---------- */
+const hud={day:$('#hDay'),star:$('#hStar'),cash:$('#hCash'),inv:$('#hInv'),bar:$('#hBar'),price:$('#hPrice')},prev={};
+function setT(k,v){if(prev[k]!==v){prev[k]=v;hud[k].textContent=v}}
+function update(dt){
+ for(const c of clouds){c.x+=c.s*dt;if(c.x>330)c.x=-30}
+ if(S.phase==='title'||S.phase==='news'||S.phase==='result'||S.phase==='final'){S.ambT-=dt;if(S.ambT<=0){spawnAmb();S.ambT=2.4+Math.random()*2.6}}
+ for(const e of ents)step(e,dt);
+ ents=ents.filter(e=>!e.gone);
+ for(const f of floats)f.t+=dt;floats=floats.filter(f=>f.t<f.life);
+ for(const c of coins){c.t+=dt;c.vy+=160*dt;c.x+=c.vx*dt;c.y+=c.vy*dt}coins=coins.filter(c=>c.t<.8);
+ if(S.banner){S.banner.t+=dt;if(S.banner.t>S.banner.life)S.banner=null}
+ if(S.flash>0)S.flash-=dt;
+ S.dusk=S.phase==='final'?Math.min(1,S.dusk+dt/1.6):Math.max(0,S.dusk-dt);
+ if(S.phase==='run'){S.runT+=dt;const bar=$('#runBar');if(bar)bar.style.width=Math.min(100,S.runT/3.7*100)+'%';
+  if(!S.ending&&!ents.some(e=>e.run)){S.ending=true;setTimeout(endDay,350)}}
+ S.dispCash+=(S.cash-S.dispCash)*Math.min(1,dt*9);if(Math.abs(S.cash-S.dispCash)<1)S.dispCash=S.cash;
+ S.dispInv+=(S.inv-S.dispInv)*Math.min(1,dt*7);if(Math.abs(S.inv-S.dispInv)<1)S.dispInv=S.inv;
+ setT('day','DAY '+Math.max(1,S.day)+'/3');setT('star','★'.repeat(S.stars)+'☆'.repeat(3-S.stars));
+ setT('cash',money(S.dispCash));setT('inv',Math.round(S.dispInv).toLocaleString('en-US')+' L');setT('price','$'+S.price+'/L');
+ const w=Math.min(100,S.dispInv/2000*100).toFixed(1)+'%';if(prev.bar!==w){prev.bar=w;hud.bar.style.width=w}
+}
+let last=performance.now();
+function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;update(dt);ctx.clearRect(0,0,640,360);draw(now/1000);requestAnimationFrame(loop)}
+renderTitle();
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
